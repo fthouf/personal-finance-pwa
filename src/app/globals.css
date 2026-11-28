@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+:root {
+  /* Committed Visual World: Swiss Private Treasury */
+  --rail-bg: #102b24;
+  --rail-surface: #173a31;
+  --rail-border: rgba(235, 240, 236, 0.1);
+  --rail-ink: #f4f5f0;
+  --rail-muted: #9eb5ac;
+
+  --canvas: #f5f4ef;
+  --surface: #ffffff;
+  --surface-subtle: #efede6;
+  --surface-hover: #f8f7f3;
+
+  --border: #e3e0d6;
+  --border-strong: #ccc8bc;
+
+  --ink: #141a17;
+  --ink-secondary: #525d57;
+  --ink-muted: #76807a;
+
+  /* Semantic Finance Palette (Zero Violet/Neon) */
+  --emerald: #0f6b4e;
+  --emerald-hover: #0b533c;
+  --emerald-tint: #e8f3ee;
+
+  --amber: #b86612;
+  --amber-tint: #fbf1e4;
+
+  --crimson: #b53428;
+  --crimson-tint: #fbeceb;
+
+  --slate-blue: #23527c;
+  --slate-blue-tint: #e9f1f7;
+
+  --bullion: #c9932b;
+  --bullion-tint: #f8f1df;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body {
+  background-color: var(--canvas);
+  color: var(--ink);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  caret-color: var(--emerald);
+}
+
+::selection {
+  background-color: rgba(15, 107, 78, 0.18);
+  color: var(--ink);
+}
+
+/* Instant keyboard focus ring across every interactive control */
+:focus-visible {
+  outline: 2px solid var(--emerald);
+  outline-offset: 2px;
+}
+
+/* Tabular financial figures */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.num-sans {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle bespoke scrollbars matching paper palette */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d2cfc4;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b5b1a4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
