@@ -177,10 +177,20 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           setSupabaseUserId(user.id);
           const remote = await fetchFinanceStateFromSupabase(supabase);
           if (remote && active) {
-            if (remote.accounts.length === 0 && remote.categories.length === 0) {
-              const seed = createInitialSeedState();
-              await seedInitialStateToSupabase(supabase, user.id, seed);
-              setState(seed);
+            if (remote.categories.length === 0) {
+              // Fresh production account: seed only default categories (0 accounts, 0 transactions, 0 loans)
+              const cleanSeed: FinanceState = {
+                accounts: [],
+                categories: DEFAULT_CATEGORIES,
+                externalLoans: [],
+                transactions: [],
+                installmentSchedules: [],
+                savingsGoals: [],
+                monthlySnapshots: [],
+                recurringRules: [],
+              };
+              await seedInitialStateToSupabase(supabase, user.id, cleanSeed);
+              setState(cleanSeed);
             } else {
               setState(remote);
             }
@@ -976,6 +986,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resetDemoData = useCallback(() => {
+    if (supabaseUserId) {
+      pushToast(
+        "Connected to Supabase production — manage accounts & entries directly in Settings or Ledger",
+        "warning"
+      );
+      return;
+    }
     const fresh = createInitialSeedState();
     setState(fresh);
     setActiveMonth(DEFAULT_MONTH);
@@ -985,7 +1002,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
     pushToast("Demo ledger reset to initial state", "default");
-  }, [pushToast]);
+  }, [pushToast, supabaseUserId]);
 
   const metrics = useMemo(
     () => computeMonthlyMetrics(state, activeMonth, todayISO),

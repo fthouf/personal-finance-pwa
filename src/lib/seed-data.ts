@@ -89,7 +89,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     id: "11111111-1111-4111-8111-000000000011",
     name: "Debt & Installments",
     category_group: "need",
-    monthly_budget_cap: 7_321_000,
+    monthly_budget_cap: 0,
     icon: "Landmark",
     is_active: true,
   },

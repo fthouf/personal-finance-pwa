@@ -213,15 +213,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center justify-between px-1 text-[11.5px] text-[var(--rail-muted)]">
-            <button
-              type="button"
-              onClick={resetDemoData}
-              className="inline-flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer"
-              title="Restore initial demo dataset"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset data
-            </button>
+            {!supabaseReady ? (
+              <button
+                type="button"
+                onClick={resetDemoData}
+                className="inline-flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer"
+                title="Restore initial demo dataset"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset demo
+              </button>
+            ) : (
+              <span className="text-[11px] text-[#7D9B90]">Synced to cloud</span>
+            )}
             {supabaseReady ? (
               <button
                 type="button"
