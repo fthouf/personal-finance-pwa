@@ -40,6 +40,17 @@ import {
 const STORAGE_KEY = "kasa_finance_state_v2";
 const DEFAULT_MONTH = "2026-11";
 
+const EMPTY_FINANCE_STATE: FinanceState = {
+  accounts: [],
+  categories: [],
+  externalLoans: [],
+  transactions: [],
+  installmentSchedules: [],
+  savingsGoals: [],
+  monthlySnapshots: [],
+  recurringRules: [],
+};
+
 export interface ToastNotice {
   id: string;
   message: string;
@@ -141,7 +152,7 @@ const FinanceContext = createContext<FinanceContextValue | null>(null);
 
 export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<FinanceState>(() =>
-    createInitialSeedState()
+    isSupabaseConfigured() ? EMPTY_FINANCE_STATE : createInitialSeedState()
   );
   const [activeMonth, setActiveMonth] = useState<string>(DEFAULT_MONTH);
   const [hydrated, setHydrated] = useState(false);
@@ -194,10 +205,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
             } else {
               setState(remote);
             }
-            setHydrated(true);
-            return;
           }
         }
+        if (active) setHydrated(true);
+        return;
       }
 
       try {
