@@ -154,10 +154,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<FinanceState>(() =>
     isSupabaseConfigured() ? EMPTY_FINANCE_STATE : createInitialSeedState()
   );
-  const [activeMonth, setActiveMonth] = useState<string>(DEFAULT_MONTH);
+  const todayISO = useMemo(() => getTodayISO(), []);
+  const [activeMonth, setActiveMonth] = useState<string>(() =>
+    getTodayISO().slice(0, 7)
+  );
   const [hydrated, setHydrated] = useState(false);
   const [supabaseUserId, setSupabaseUserId] = useState<string | null>(null);
-  const todayISO = useMemo(() => getTodayISO(), []);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] =
     useState<Transaction | null>(null);
@@ -281,77 +283,119 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   // Safe current-month-only auto-posting for active auto_post recurring rules
   // (Never silently backfills missed past months; automatically ends rules past end_month)
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || state.recurringRules.length === 0) return;
     const currentMonth = todayISO.slice(0, 7);
 
-    setState((prev) => {
-      let changed = false;
-      const newTxs: Transaction[] = [];
+    let changed = false;
+    const newTxs: Transaction[] = [];
+    const rulePatches: {
+      id: string;
+      posted_months: string[];
+      status: RecurringStatus;
+    }[] = [];
 
-      const updatedRules = prev.recurringRules.map((rule) => {
-        if (rule.status !== "active") return rule;
+    const updatedRules = state.recurringRules.map((rule) => {
+      if (rule.status !== "active") return rule;
 
-        // Auto-stop if past end_month
-        if (rule.end_month && currentMonth > rule.end_month) {
-          changed = true;
-          return { ...rule, status: "ended" as const };
-        }
+      if (rule.end_month && currentMonth > rule.end_month) {
+        changed = true;
+        rulePatches.push({
+          id: rule.id,
+          posted_months: rule.posted_months,
+          status: "ended",
+        });
+        return { ...rule, status: "ended" as const };
+      }
 
-        if (currentMonth < rule.start_month) return rule;
-        if (
-          rule.posted_months.includes(currentMonth) ||
-          rule.skipped_months.includes(currentMonth)
-        ) {
-          return rule;
-        }
-
-        const schedDate = getScheduledDateForMonth(
-          currentMonth,
-          rule.day_of_month,
-          rule.use_last_day_of_month
-        );
-
-        if (rule.auto_post && todayISO >= schedDate) {
-          changed = true;
-          const tx: Transaction = {
-            id: newUUID(),
-            tx_date: schedDate,
-            amount: rule.amount,
-            tx_type: rule.tx_type,
-            from_account_id: rule.tx_type === "expense" ? rule.account_id : null,
-            to_account_id: rule.tx_type === "income" ? rule.account_id : null,
-            category_id: rule.category_id,
-            tenure_months: 1,
-            upfront_fee: 0,
-            monthly_fee: 0,
-            is_reimbursable: false,
-            recurring_rule_id: rule.id,
-            note: rule.note || rule.name,
-            created_at: new Date().toISOString(),
-          };
-          newTxs.push(tx);
-
-          const nextPosted = [...rule.posted_months, currentMonth];
-          const shouldEnd =
-            rule.end_month != null && currentMonth >= rule.end_month;
-          return {
-            ...rule,
-            posted_months: nextPosted,
-            status: shouldEnd ? ("ended" as const) : rule.status,
-          };
-        }
-
+      if (currentMonth < rule.start_month) return rule;
+      if (
+        rule.posted_months.includes(currentMonth) ||
+        rule.skipped_months.includes(currentMonth)
+      ) {
         return rule;
-      });
+      }
 
-      if (!changed) return prev;
-      return {
-        ...prev,
-        recurringRules: updatedRules,
-        transactions: [...newTxs, ...prev.transactions],
-      };
+      const schedDate = getScheduledDateForMonth(
+        currentMonth,
+        rule.day_of_month,
+        rule.use_last_day_of_month
+      );
+
+      if (rule.auto_post && todayISO >= schedDate) {
+        changed = true;
+        const tx: Transaction = {
+          id: newUUID(),
+          tx_date: schedDate,
+          amount: rule.amount,
+          tx_type: rule.tx_type,
+          from_account_id: rule.tx_type === "expense" ? rule.account_id : null,
+          to_account_id: rule.tx_type === "income" ? rule.account_id : null,
+          category_id: rule.category_id,
+          tenure_months: 1,
+          upfront_fee: 0,
+          monthly_fee: 0,
+          is_reimbursable: false,
+          recurring_rule_id: rule.id,
+          note: rule.note || rule.name,
+          created_at: new Date().toISOString(),
+        };
+        newTxs.push(tx);
+
+        const nextPosted = [...rule.posted_months, currentMonth];
+        const nextStatus: RecurringStatus =
+          rule.end_month != null && currentMonth >= rule.end_month
+            ? "ended"
+            : rule.status;
+
+        rulePatches.push({
+          id: rule.id,
+          posted_months: nextPosted,
+          status: nextStatus,
+        });
+
+        return {
+          ...rule,
+          posted_months: nextPosted,
+          status: nextStatus,
+        };
+      }
+
+      return rule;
     });
-  }, [hydrated, todayISO]);
+
+    if (!changed) return;
+
+    setState((prev) => ({
+      ...prev,
+      recurringRules: updatedRules,
+      transactions: [...newTxs, ...prev.transactions],
+    }));
+
+    if (isSupabaseConfigured()) {
+      const supabase = createClient();
+      if (supabase) {
+        void (async () => {
+          const uid =
+            supabaseUserId || (await supabase.auth.getUser()).data.user?.id;
+          if (!uid) return;
+          if (newTxs.length > 0) {
+            await supabase
+              .from("transactions")
+              .insert(newTxs.map((t) => ({ ...t, user_id: uid })));
+          }
+          for (const patch of rulePatches) {
+            await supabase
+              .from("recurring_rules")
+              .update({
+                posted_months: patch.posted_months,
+                status: patch.status,
+              })
+              .eq("id", patch.id);
+          }
+        })();
+      }
+    }
+  }, [hydrated, todayISO, state.recurringRules, supabaseUserId]);
 
   // Persist to localStorage after hydration (only in local preview mode)
   useEffect(() => {

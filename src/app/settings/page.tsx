@@ -56,16 +56,29 @@ export default function SettingsPage() {
   const [recName, setRecName] = useState("Monthly Fixed Salary");
   const [recType, setRecType] = useState<"income" | "expense">("income");
   const [recAmount, setRecAmount] = useState("");
-  const [recAccountId, setRecAccountId] = useState(
-    state.accounts.find((a) => a.account_type === "liquid")?.id || ""
-  );
-  const [recCategoryId, setRecCategoryId] = useState(
-    state.categories.find((c) => c.category_group === "income")?.id || ""
-  );
+  const [recAccountId, setRecAccountId] = useState("");
+  const [recCategoryId, setRecCategoryId] = useState("");
   const [recDay, setRecDay] = useState("30");
   const [recLastDay, setRecLastDay] = useState(true);
   const [recAutoPost, setRecAutoPost] = useState(true);
   const [recEndMonth, setRecEndMonth] = useState("");
+
+  const eligibleRecAccounts = state.accounts.filter(
+    (a) => a.is_active && a.account_type !== "investment"
+  );
+  const eligibleRecCategories = state.categories.filter((c) =>
+    recType === "income"
+      ? c.category_group === "income"
+      : c.category_group !== "income"
+  );
+  const effectiveRecAccountId =
+    eligibleRecAccounts.some((a) => a.id === recAccountId)
+      ? recAccountId
+      : eligibleRecAccounts[0]?.id || "";
+  const effectiveRecCategoryId =
+    eligibleRecCategories.some((c) => c.id === recCategoryId)
+      ? recCategoryId
+      : eligibleRecCategories[0]?.id || "";
 
   // Add Account state
   const [accName, setAccName] = useState("");
@@ -86,14 +99,25 @@ export default function SettingsPage() {
   const handleAddRecurringRule = (e: React.FormEvent) => {
     e.preventDefault();
     const amt = parseInt(recAmount.replace(/[^\d]/g, ""), 10);
-    if (!recName.trim() || !amt || !recAccountId || !recCategoryId) return;
+    if (!recName.trim() || !amt) {
+      pushToast("Enter a rule name and fixed amount", "warning");
+      return;
+    }
+    if (!effectiveRecAccountId) {
+      pushToast("Add a liquid or credit account first", "warning");
+      return;
+    }
+    if (!effectiveRecCategoryId) {
+      pushToast("Select a category first", "warning");
+      return;
+    }
 
     addRecurringRule({
       name: recName.trim(),
       tx_type: recType,
       amount: amt,
-      account_id: recAccountId,
-      category_id: recCategoryId,
+      account_id: effectiveRecAccountId,
+      category_id: effectiveRecCategoryId,
       day_of_month: Math.min(31, Math.max(1, parseInt(recDay, 10) || 30)),
       use_last_day_of_month: recLastDay,
       auto_post: recAutoPost,
@@ -427,34 +451,30 @@ export default function SettingsPage() {
               className="h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] num"
             />
             <select
-              value={recAccountId}
+              value={effectiveRecAccountId}
               onChange={(e) => setRecAccountId(e.target.value)}
               className="h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[13px]"
             >
-              {state.accounts
-                .filter((a) => a.is_active && a.account_type !== "investment")
-                .map((a) => (
+              {eligibleRecAccounts.length === 0 ? (
+                <option value="">No accounts yet</option>
+              ) : (
+                eligibleRecAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
                   </option>
-                ))}
+                ))
+              )}
             </select>
             <select
-              value={recCategoryId}
+              value={effectiveRecCategoryId}
               onChange={(e) => setRecCategoryId(e.target.value)}
               className="h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[13px]"
             >
-              {state.categories
-                .filter((c) =>
-                  recType === "income"
-                    ? c.category_group === "income"
-                    : c.category_group !== "income"
-                )
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+              {eligibleRecCategories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
             </select>
           </div>
 
