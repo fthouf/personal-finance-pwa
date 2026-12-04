@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { useFinance } from "@/store/finance-context";
 import { MonthSwitcher } from "@/components/month-switcher";
+import { PayCreditCardModal } from "@/components/pay-cc-modal";
+import { AccountComputedBalance } from "@/lib/finance-engine";
 import { formatIDR, formatMonthLabel } from "@/lib/format";
 
 export default function ObligationsPage() {
@@ -29,6 +31,7 @@ export default function ObligationsPage() {
     state,
     activeMonth,
     metrics,
+    accountBalances,
     externalLoansComputed,
     activeInstallments,
     forecast,
@@ -44,6 +47,14 @@ export default function ObligationsPage() {
     [state.accounts]
   );
 
+  const creditAccountBalances = useMemo(
+    () =>
+      Object.values(accountBalances).filter(
+        (b) => b.account.is_active && b.account.account_type === "credit"
+      ),
+    [accountBalances]
+  );
+
   const [selectedPayAccount, setSelectedPayAccount] = useState<string>(
     liquidAccounts[0]?.id || ""
   );
@@ -51,6 +62,8 @@ export default function ObligationsPage() {
     string | null
   >(null);
   const [showAddLoan, setShowAddLoan] = useState(false);
+  const [payCardTarget, setPayCardTarget] =
+    useState<AccountComputedBalance | null>(null);
 
   // Add External Loan form state
   const [loanName, setLoanName] = useState("");
@@ -380,6 +393,75 @@ export default function ObligationsPage() {
         </div>
       </section>
 
+      {/* Credit Card Bills Due Section (Seamless Pay Bill) */}
+      {creditAccountBalances.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <CreditCard className="h-4 w-4 text-[var(--amber)]" />
+              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
+                Credit Card Bills
+              </h2>
+            </div>
+            <span className="text-[12.5px] text-[var(--ink-muted)]">
+              Paying logs a transfer from your debit account (zero double-count)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {creditAccountBalances.map((card) => (
+              <div
+                key={card.account.id}
+                className="rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-5 flex items-center justify-between gap-4"
+              >
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--ink)] truncate">
+                    {card.account.name}
+                  </div>
+                  <div className="mt-0.5 text-[12px] text-[var(--ink-muted)] num">
+                    {card.account.statement_day
+                      ? `Due day ${card.account.statement_day} · `
+                      : ""}
+                    Avail limit {formatIDR(card.availableCreditLimit ?? 0, true)}
+                  </div>
+                  <div className="mt-2 flex items-baseline gap-2">
+                    <span className="text-[12px] text-[var(--ink-secondary)]">
+                      Unpaid Bill:
+                    </span>
+                    <span
+                      className={`text-[16px] font-semibold num ${
+                        card.unpaidBillDueNow > 0
+                          ? "text-[var(--amber)]"
+                          : "text-[var(--emerald)]"
+                      }`}
+                    >
+                      {formatIDR(card.unpaidBillDueNow)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="shrink-0">
+                  {card.unpaidBillDueNow > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setPayCardTarget(card)}
+                      className="inline-flex h-9 items-center rounded-[6px] bg-[var(--emerald)] hover:bg-[var(--emerald-hover)] px-4 text-[13px] font-medium text-white transition-colors cursor-pointer"
+                    >
+                      Pay Bill
+                    </button>
+                  ) : (
+                    <span className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--emerald-tint)] border border-[var(--emerald)]/25 px-3 text-[12.5px] font-semibold text-[var(--emerald)]">
+                      <CheckCircle2 className="h-4 w-4" />
+                      Paid
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Active Credit Card Installments Section */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
@@ -689,6 +771,11 @@ export default function ObligationsPage() {
           </div>
         </div>
       )}
+      {/* Pay Credit Card Bill Modal */}
+      <PayCreditCardModal
+        target={payCardTarget}
+        onClose={() => setPayCardTarget(null)}
+      />
     </div>
   );
 }

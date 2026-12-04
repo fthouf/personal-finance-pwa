@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import { useFinance } from "@/store/finance-context";
 import { MonthSwitcher } from "@/components/month-switcher";
+import { PayCreditCardModal } from "@/components/pay-cc-modal";
+import { AccountComputedBalance } from "@/lib/finance-engine";
 import {
   formatIDR,
   formatMonthLabel,
@@ -44,6 +46,8 @@ export default function WealthPage() {
 
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [goalModalOpen, setGoalModalOpen] = useState(false);
+  const [payCardTarget, setPayCardTarget] =
+    useState<AccountComputedBalance | null>(null);
   const [marketInputs, setMarketInputs] = useState<Record<string, string>>({});
 
   // New Savings Goal form
@@ -480,6 +484,22 @@ export default function WealthPage() {
                       </div>
                     </div>
                   )}
+
+                  <div className="pt-1 flex items-center justify-end">
+                    {item.unpaidBillDueNow > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setPayCardTarget(item)}
+                        className="inline-flex h-8 items-center rounded-[5px] bg-[var(--emerald)] hover:bg-[var(--emerald-hover)] px-3 text-[12px] font-medium text-white transition-colors cursor-pointer"
+                      >
+                        Pay Bill
+                      </button>
+                    ) : (
+                      <span className="text-[11.5px] font-medium text-[var(--emerald)]">
+                        No bill due
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -891,6 +911,11 @@ export default function WealthPage() {
           </div>
         </div>
       )}
+      {/* Pay Credit Card Bill Modal */}
+      <PayCreditCardModal
+        target={payCardTarget}
+        onClose={() => setPayCardTarget(null)}
+      />
     </div>
   );
 }
