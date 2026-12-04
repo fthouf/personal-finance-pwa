@@ -27,6 +27,7 @@ export function PayCreditCardModal({
   );
 
   const [fromAccountId, setFromAccountId] = useState("");
+  const [alreadyPaidNoDeduct, setAlreadyPaidNoDeduct] = useState(false);
   const [amountDisplay, setAmountDisplay] = useState("");
   const [amountNumeric, setAmountNumeric] = useState(0);
   const [payDate, setPayDate] = useState(todayISO);
@@ -37,6 +38,7 @@ export function PayCreditCardModal({
     if (!target) return;
     const due = Math.max(0, Math.round(target.unpaidBillDueNow));
     setFromAccountId(liquidAccounts[0]?.id || "");
+    setAlreadyPaidNoDeduct(false);
     setAmountNumeric(due);
     setAmountDisplay(due > 0 ? new Intl.NumberFormat("id-ID").format(due) : "");
     setPayDate(todayISO);
@@ -91,7 +93,7 @@ export function PayCreditCardModal({
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!selectedLiquidId) {
+    if (!alreadyPaidNoDeduct && !selectedLiquidId) {
       setErrorMsg("Add a liquid bank account first in Settings.");
       return;
     }
@@ -100,12 +102,12 @@ export function PayCreditCardModal({
       return;
     }
 
-    // 1. Log internal transfer from debit/liquid account -> credit card (Zero Double-Counting)
+    // 1. Log internal transfer from debit/liquid account -> credit card (or NULL if already paid previously)
     addTransaction({
       tx_date: payDate || todayISO,
       amount: amountNumeric,
       tx_type: "transfer",
-      from_account_id: selectedLiquidId,
+      from_account_id: alreadyPaidNoDeduct ? null : selectedLiquidId,
       to_account_id: target.account.id,
       category_id: null,
       external_loan_id: null,
@@ -115,11 +117,13 @@ export function PayCreditCardModal({
       first_billing_month: null,
       installment_status: "completed",
       is_reimbursable: false,
-      note: `Credit Card Bill Payment — ${target.account.name}`,
+      note: alreadyPaidNoDeduct
+        ? `${target.account.name} Bill (Already Paid — No Bank Deduction)`
+        : `Credit Card Bill Payment — ${target.account.name}`,
     });
 
     // 2. Optional admin/transfer fee logged separately under Admin & Bank Fees
-    if (feeNumeric > 0) {
+    if (!alreadyPaidNoDeduct && feeNumeric > 0 && selectedLiquidId) {
       const feeCategory =
         state.categories.find(
           (c) =>
@@ -195,7 +199,26 @@ export function PayCreditCardModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {/* Option: Mark as Already Paid without deducting a bank account */}
+          <label className="flex items-start gap-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--canvas)] px-3.5 py-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={alreadyPaidNoDeduct}
+              onChange={(e) => setAlreadyPaidNoDeduct(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[var(--emerald)] cursor-pointer"
+            />
+            <div className="text-[12.5px]">
+              <span className="font-medium text-[var(--ink)]">
+                Already paid previously (do not deduct bank balance)
+              </span>
+              <span className="block text-[11.5px] text-[var(--ink-muted)]">
+                Clears this CC bill without reducing any liquid account.
+              </span>
+            </div>
+          </label>
+
           {/* Debit / Liquid Account Picker */}
+          {!alreadyPaidNoDeduct && (
           <div>
             <span className="block text-[12px] font-medium text-[var(--ink-secondary)] mb-1.5">
               Pay From (Debit / Liquid Account)
@@ -237,6 +260,7 @@ export function PayCreditCardModal({
               </div>
             )}
           </div>
+          )}
 
           {/* Payment Amount */}
           <div>
@@ -319,14 +343,16 @@ export function PayCreditCardModal({
 
           {/* Live Reconciliation Preview */}
           <div className="rounded-[6px] border border-[var(--border)] bg-[#FAF9F5] p-3.5 space-y-1.5 text-[12.5px]">
-            <div className="flex items-center justify-between">
-              <span className="text-[var(--ink-secondary)] truncate pr-2">
-                {selectedLiquidName} after payment
-              </span>
-              <span className="font-semibold num text-[var(--ink)] shrink-0">
-                {formatIDR(afterBankBalance)}
-              </span>
-            </div>
+            {!alreadyPaidNoDeduct && (
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--ink-secondary)] truncate pr-2">
+                  {selectedLiquidName} after payment
+                </span>
+                <span className="font-semibold num text-[var(--ink)] shrink-0">
+                  {formatIDR(afterBankBalance)}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <span className="text-[var(--ink-secondary)]">
                 Remaining unpaid CC bill
@@ -342,8 +368,9 @@ export function PayCreditCardModal({
               </span>
             </div>
             <div className="pt-1.5 mt-1 border-t border-[var(--border)] text-[11.5px] text-[var(--ink-muted)]">
-              Logged as an internal transfer—zero double-counting in monthly
-              expenses.
+              {alreadyPaidNoDeduct
+                ? "Clears the unpaid CC bill without reducing any liquid bank account."
+                : "Logged as an internal transfer—zero double-counting in monthly expenses."}
             </div>
           </div>
 
@@ -365,7 +392,10 @@ export function PayCreditCardModal({
             </button>
             <button
               type="submit"
-              disabled={liquidAccounts.length === 0 || amountNumeric <= 0}
+              disabled={
+                (!alreadyPaidNoDeduct && liquidAccounts.length === 0) ||
+                amountNumeric <= 0
+              }
               className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--emerald)] hover:bg-[var(--emerald-hover)] disabled:opacity-50 px-4 text-[13px] font-medium text-white transition-colors cursor-pointer"
             >
               Confirm Payment
