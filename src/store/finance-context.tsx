@@ -144,6 +144,7 @@ interface FinanceContextValue {
 
   // Reset & Notifications
   resetDemoData: () => void;
+  clearAllUserData: () => Promise<void>;
   toasts: ToastNotice[];
   pushToast: (message: string, tone?: ToastNotice["tone"]) => void;
 }
@@ -1095,6 +1096,39 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [pushToast, todayISO, runDb]
   );
 
+  const clearAllUserData = useCallback(async () => {
+    setState((prev) => ({
+      ...EMPTY_FINANCE_STATE,
+      categories: prev.categories.length > 0 ? prev.categories : DEFAULT_CATEGORIES,
+    }));
+
+    if (isSupabaseConfigured()) {
+      await runDb(async (supabase, userId) => {
+        await supabase.from("installment_schedules").delete().eq("user_id", userId);
+        await supabase.from("transactions").delete().eq("user_id", userId);
+        await supabase.from("recurring_rules").delete().eq("user_id", userId);
+        await supabase.from("external_loans").delete().eq("user_id", userId);
+        await supabase.from("savings_goals").delete().eq("user_id", userId);
+        await supabase.from("monthly_snapshots").delete().eq("user_id", userId);
+        await supabase.from("accounts").delete().eq("user_id", userId);
+      });
+    } else {
+      try {
+        window.localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            ...EMPTY_FINANCE_STATE,
+            categories: DEFAULT_CATEGORIES,
+          })
+        );
+      } catch {
+        // ignore
+      }
+    }
+
+    pushToast("All accounts, loans, and transactions cleared", "success");
+  }, [runDb, pushToast]);
+
   const resetDemoData = useCallback(() => {
     if (supabaseUserId) {
       pushToast(
@@ -1215,6 +1249,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       deleteRecurringRule,
       postFutureTransactionNow,
       resetDemoData,
+      clearAllUserData,
       toasts,
       pushToast,
     }),
@@ -1257,6 +1292,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       deleteRecurringRule,
       postFutureTransactionNow,
       resetDemoData,
+      clearAllUserData,
       toasts,
       pushToast,
     ]

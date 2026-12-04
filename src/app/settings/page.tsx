@@ -49,8 +49,11 @@ export default function SettingsPage() {
     skipRecurringRuleMonth,
     deleteRecurringRule,
     resetDemoData,
+    clearAllUserData,
     pushToast,
   } = useFinance();
+
+  const [confirmClear, setConfirmClear] = useState(false);
 
   // Add Recurring Rule state
   const [recName, setRecName] = useState("Monthly Fixed Salary");
@@ -866,34 +869,49 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      {/* Local Sandbox & Auth Preview Utilities */}
+      {/* Data Reset & Account Utilities */}
       <section className="rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-[14.5px] font-semibold text-[var(--ink)]">
-            Local Frontend Sandbox
+            Start Fresh / Clear Data
           </h2>
           <p className="text-[12.5px] text-[var(--ink-muted)] mt-0.5">
-            All changes are persisted locally in your browser so you can test
-            every flow before wiring Supabase.
+            Permanently deletes all your accounts, transactions, loans, recurring
+            rules, goals, and snapshots (keeps default categories).
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <Link
-            href="/login"
-            className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-[13px] font-medium text-[var(--ink)] hover:bg-[var(--surface-hover)]"
-          >
-            <LogIn className="h-3.5 w-3.5" />
-            Preview Login
-          </Link>
-          <button
-            type="button"
-            onClick={resetDemoData}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--crimson)]/35 bg-[var(--crimson-tint)]/60 px-3.5 text-[13px] font-medium text-[var(--crimson)] hover:bg-[var(--crimson-tint)] cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset Demo Data
-          </button>
+        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+          {!confirmClear ? (
+            <button
+              type="button"
+              onClick={() => setConfirmClear(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--crimson)]/35 bg-[var(--crimson-tint)]/60 px-3.5 text-[13px] font-medium text-[var(--crimson)] hover:bg-[var(--crimson-tint)] cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear All Data
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={async () => {
+                  await clearAllUserData();
+                  setConfirmClear(false);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--crimson)] px-3.5 text-[13px] font-medium text-white hover:opacity-90 cursor-pointer"
+              >
+                Confirm Delete Everything
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmClear(false)}
+                className="inline-flex h-9 items-center rounded-[6px] border border-[var(--border)] px-3 text-[13px] font-medium text-[var(--ink-secondary)] cursor-pointer"
+              >
+                Cancel
+              </button>
+            </>
+          )}
         </div>
       </section>
     </div>
