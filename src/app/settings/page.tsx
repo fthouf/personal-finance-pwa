@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useFinance } from "@/store/finance-context";
 import { AccountType, CategoryGroup } from "@/types/finance";
-import { formatIDR } from "@/lib/format";
+import { addMonths, formatIDR, formatMonthLabel } from "@/lib/format";
 import { CategoryIcon } from "@/lib/icons";
 
 function downloadCSV(filename: string, rows: string[][]) {
@@ -79,6 +79,10 @@ export default function SettingsPage() {
     eligibleRecCategories.some((c) => c.id === recCategoryId)
       ? recCategoryId
       : eligibleRecCategories[0]?.id || "";
+  const endMonthOptions = Array.from({ length: 24 }, (_, idx) => {
+    const ym = addMonths(activeMonth, idx);
+    return { value: ym, label: formatMonthLabel(ym) };
+  });
 
   // Add Account state
   const [accName, setAccName] = useState("");
@@ -416,70 +420,99 @@ export default function SettingsPage() {
             Add Recurring Rule
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-            <input
-              type="text"
-              required
-              value={recName}
-              onChange={(e) => setRecName(e.target.value)}
-              placeholder="Rule name (e.g., Monthly Salary)"
-              className="h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px]"
-            />
-            <select
-              value={recType}
-              onChange={(e) => {
-                const next = e.target.value as "income" | "expense";
-                setRecType(next);
-                const firstCat = state.categories.find((c) =>
-                  next === "income"
-                    ? c.category_group === "income"
-                    : c.category_group !== "income"
-                );
-                if (firstCat) setRecCategoryId(firstCat.id);
-              }}
-              className="h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[13px]"
-            >
-              <option value="income">Income (Salary)</option>
-              <option value="expense">Fixed Expense</option>
-            </select>
-            <input
-              type="number"
-              required
-              min={1000}
-              value={recAmount}
-              onChange={(e) => setRecAmount(e.target.value)}
-              placeholder="Fixed amount (IDR)"
-              className="h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] num"
-            />
-            <select
-              value={effectiveRecAccountId}
-              onChange={(e) => setRecAccountId(e.target.value)}
-              className="h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[13px]"
-            >
-              {eligibleRecAccounts.length === 0 ? (
-                <option value="">No accounts yet</option>
-              ) : (
-                eligibleRecAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))
-              )}
-            </select>
-            <select
-              value={effectiveRecCategoryId}
-              onChange={(e) => setRecCategoryId(e.target.value)}
-              className="h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[13px]"
-            >
-              {eligibleRecCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <div>
+              <label className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
+                Rule Name
+              </label>
+              <input
+                type="text"
+                required
+                value={recName}
+                onChange={(e) => setRecName(e.target.value)}
+                placeholder="e.g., Monthly Salary"
+                className="w-full h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
+                Type
+              </label>
+              <select
+                value={recType}
+                onChange={(e) => {
+                  const next = e.target.value as "income" | "expense";
+                  setRecType(next);
+                  const firstCat = state.categories.find((c) =>
+                    next === "income"
+                      ? c.category_group === "income"
+                      : c.category_group !== "income"
+                  );
+                  if (firstCat) setRecCategoryId(firstCat.id);
+                }}
+                className="w-full h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[13px]"
+              >
+                <option value="income">Income (Salary)</option>
+                <option value="expense">Fixed Expense</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
+                Fixed Amount (IDR)
+              </label>
+              <input
+                type="number"
+                required
+                min={1000}
+                value={recAmount}
+                onChange={(e) => setRecAmount(e.target.value)}
+                placeholder="e.g., 25000000"
+                className="w-full h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] num"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
+                Account
+              </label>
+              <select
+                value={effectiveRecAccountId}
+                onChange={(e) => setRecAccountId(e.target.value)}
+                className="w-full h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[13px]"
+              >
+                {eligibleRecAccounts.length === 0 ? (
+                  <option value="">Add an account below first</option>
+                ) : (
+                  eligibleRecAccounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
+                Category
+              </label>
+              <select
+                value={effectiveRecCategoryId}
+                onChange={(e) => setRecCategoryId(e.target.value)}
+                className="w-full h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[13px]"
+              >
+                {eligibleRecCategories.length === 0 ? (
+                  <option value="">No categories yet</option>
+                ) : (
+                  eligibleRecCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-center">
-            <label className="inline-flex items-center gap-2 text-[12.5px] text-[var(--ink)] cursor-pointer">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+            <label className="inline-flex h-9 items-center gap-2 text-[12.5px] text-[var(--ink)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={recLastDay}
@@ -488,31 +521,51 @@ export default function SettingsPage() {
               />
               Last day of month
             </label>
-            <input
-              type="number"
-              min={1}
-              max={31}
-              disabled={recLastDay}
-              value={recDay}
-              onChange={(e) => setRecDay(e.target.value)}
-              placeholder="Day (1–31)"
-              className="h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] num disabled:opacity-45"
-            />
-            <select
-              value={recAutoPost ? "auto" : "confirm"}
-              onChange={(e) => setRecAutoPost(e.target.value === "auto")}
-              className="h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[12.5px]"
-            >
-              <option value="auto">Auto-post on payday</option>
-              <option value="confirm">Ask to confirm</option>
-            </select>
-            <input
-              type="month"
-              value={recEndMonth}
-              onChange={(e) => setRecEndMonth(e.target.value)}
-              title="Optional auto-stop month"
-              className="h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[12.5px] num"
-            />
+            <div>
+              <label className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
+                Payday (1–31)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={31}
+                disabled={recLastDay}
+                value={recDay}
+                onChange={(e) => setRecDay(e.target.value)}
+                placeholder="Day (1–31)"
+                className="w-full h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] num disabled:opacity-45"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
+                Posting Mode
+              </label>
+              <select
+                value={recAutoPost ? "auto" : "confirm"}
+                onChange={(e) => setRecAutoPost(e.target.value === "auto")}
+                className="w-full h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[12.5px]"
+              >
+                <option value="auto">Auto-post on payday</option>
+                <option value="confirm">Ask to confirm</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
+                Auto-Stop Month
+              </label>
+              <select
+                value={recEndMonth}
+                onChange={(e) => setRecEndMonth(e.target.value)}
+                className="w-full h-9 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[12.5px]"
+              >
+                <option value="">No end date</option>
+                {endMonthOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <button
               type="submit"
               className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[5px] bg-[var(--emerald)] hover:bg-[var(--emerald-hover)] px-3.5 text-[13px] font-medium text-white cursor-pointer"
