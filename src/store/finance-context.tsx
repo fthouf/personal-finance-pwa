@@ -177,6 +177,36 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   // Hydrate from Supabase (when configured & logged in) or localStorage
   useEffect(() => {
     let active = true;
+
+    async function loadForUser(
+      supabase: NonNullable<ReturnType<typeof createClient>>,
+      userId: string
+    ) {
+      if (!active) return;
+      setSupabaseUserId(userId);
+      const remote = await fetchFinanceStateFromSupabase(supabase);
+      if (remote && active) {
+        if (remote.categories.length === 0) {
+          // Fresh production account: seed only default categories (0 accounts, 0 transactions, 0 loans)
+          const cleanSeed: FinanceState = {
+            accounts: [],
+            categories: DEFAULT_CATEGORIES,
+            externalLoans: [],
+            transactions: [],
+            installmentSchedules: [],
+            savingsGoals: [],
+            monthlySnapshots: [],
+            recurringRules: [],
+          };
+          await seedInitialStateToSupabase(supabase, userId, cleanSeed);
+          setState(cleanSeed);
+        } else {
+          setState(remote);
+        }
+      }
+      if (active) setHydrated(true);
+    }
+
     async function init() {
       const supabase = createClient();
       if (supabase && isSupabaseConfigured()) {
@@ -185,30 +215,29 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         } = await supabase.auth.getUser();
 
         if (user && active) {
-          setSupabaseUserId(user.id);
-          const remote = await fetchFinanceStateFromSupabase(supabase);
-          if (remote && active) {
-            if (remote.categories.length === 0) {
-              // Fresh production account: seed only default categories (0 accounts, 0 transactions, 0 loans)
-              const cleanSeed: FinanceState = {
-                accounts: [],
-                categories: DEFAULT_CATEGORIES,
-                externalLoans: [],
-                transactions: [],
-                installmentSchedules: [],
-                savingsGoals: [],
-                monthlySnapshots: [],
-                recurringRules: [],
-              };
-              await seedInitialStateToSupabase(supabase, user.id, cleanSeed);
-              setState(cleanSeed);
-            } else {
-              setState(remote);
+          await loadForUser(supabase, user.id);
+        } else if (active) {
+          setHydrated(true);
+        }
+
+        const { data: sub } = supabase.auth.onAuthStateChange(
+          async (event, session) => {
+            if (!active) return;
+            if (
+              (event === "SIGNED_IN" || event === "INITIAL_SESSION") &&
+              session?.user
+            ) {
+              await loadForUser(supabase, session.user.id);
+            } else if (event === "SIGNED_OUT") {
+              setSupabaseUserId(null);
+              setState(EMPTY_FINANCE_STATE);
             }
           }
-        }
-        if (active) setHydrated(true);
-        return;
+        );
+
+        return () => {
+          sub.subscription.unsubscribe();
+        };
       }
 
       try {
@@ -238,9 +267,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       if (active) setHydrated(true);
     }
 
-    init();
+    let cleanupSub: (() => void) | undefined;
+    init().then((cleanup) => {
+      if (typeof cleanup === "function") cleanupSub = cleanup;
+    });
+
     return () => {
       active = false;
+      cleanupSub?.();
     };
   }, []);
 
@@ -319,9 +353,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     });
   }, [hydrated, todayISO]);
 
-  // Persist to localStorage after hydration
+  // Persist to localStorage after hydration (only in local preview mode)
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || isSupabaseConfigured()) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -354,13 +388,34 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const runDb = useCallback(
-    async (fn: (supabase: NonNullable<ReturnType<typeof createClient>>, userId: string) => Promise<void>) => {
-      if (!supabaseUserId) return;
+    async (
+      fn: (
+        supabase: NonNullable<ReturnType<typeof createClient>>,
+        userId: string
+      ) => Promise<void>
+    ) => {
+      if (!isSupabaseConfigured()) return;
       const supabase = createClient();
       if (!supabase) return;
-      await fn(supabase, supabaseUserId);
+
+      let uid = supabaseUserId;
+      if (!uid) {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        uid = user?.id ?? null;
+        if (uid) setSupabaseUserId(uid);
+      }
+      if (!uid) return;
+
+      try {
+        await fn(supabase, uid);
+      } catch (err) {
+        console.error("Supabase sync failed:", err);
+        pushToast("Cloud sync error — please check connection", "warning");
+      }
     },
-    [supabaseUserId]
+    [supabaseUserId, pushToast]
   );
 
   const addTransaction = useCallback(
